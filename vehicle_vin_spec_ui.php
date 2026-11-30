@@ -3,6 +3,16 @@ declare(strict_types=1);
 
 header('X-Content-Type-Options: nosniff');
 
+$trustMainUrls = [
+    'style_css' => 'https://github.com/PMR-Pubclications/Trust-Main/blob/main/asset%2Fcss%2Fstyle.css',
+    'sidebar_php' => 'https://github.com/PMR-Pubclications/Trust-Main/blob/main/includes%2Fsidebar.php',
+    'meta_php' => 'https://github.com/PMR-Pubclications/Trust-Main/blob/main/includes%2Fmeta.php',
+    'header_php' => 'https://github.com/PMR-Pubclications/Trust-Main/blob/main/includes%2Fheader.php',
+    'footer_php' => 'https://github.com/PMR-Pubclications/Trust-Main/blob/main/includes%2Ffooter.php',
+    'evidence_dispatch_php' => 'https://github.com/PMR-Pubclications/Trust-Main/blob/main/includes%2Fevidence_dispatch.php',
+    'generate_client_key_csr_cpp' => 'https://github.com/PMR-Pubclications/Trust-Main/blob/main/includes%2Fsecurity%2FGenerateClientKeyAndCSR.cpp',
+];
+
 $repositoryUrls = [
     'audio_video_engine_cpp' => 'https://github.com/PMR-Pubclications/AudioVideoEngine-CPP/tree/main/src',
     'car_controller_hpp' => 'https://github.com/Tole1775/Navigator/blob/main/Car%2Fscripts%2Fmodels%2Fvehicle_controller.hpp',
@@ -15,7 +25,7 @@ $repositoryUrls = [
     'sub_controller_cpp' => 'https://github.com/Tole1775/Navigator/blob/main/Sub%2Fscripts%2Fmodels%2Fvehicle_controller.cpp',
     'plane_turret' => 'https://github.com/Tole1775/Navigator/blob/main/Plane%2Fscripts%2Fmodel%2Fsub_turret_hook.hpp%20%2F%20.cpp',
     'sub_turret' => 'https://github.com/Tole1775/Navigator/blob/main/Sub%2Fscripts%2Fmodel%2Fsub_turret_hook.hpp%20%2F%20.cpp',
-];
+] + $trustMainUrls;
 
 $catalog = [
     'ford|f-150' => [
@@ -172,7 +182,6 @@ function compute_handling_from_specs(array $spec, float $headingDeltaDeg, float 
     }
     $wrappedYawDeg -= 180.0;
 
-    // Direct unmasked handling metrics driven by vehicle dimensions, mass, and turning radius
     $turnArcLengthM = ($turnRadiusM > 0.0) ? ($turnRadiusM * abs($wrappedYawDeg) * (M_PI / 180.0)) : 0.0;
     $inertialFactor = ($loadedMassKg > 0.0 && $speedMps > 0.0) ? ($loadedMassKg * $speedMps * 0.001) : 0.0;
 
@@ -230,6 +239,15 @@ function manipulate_domain_urls(array $repoUrls, string $domain, array $spec, ar
     return [
         'active_domain' => $normDomain,
         'active_domain_controllers' => $activeUrls,
+        'trust_main_includes' => [
+            'style_css' => $manipulated['style_css'],
+            'meta_php' => $manipulated['meta_php'],
+            'header_php' => $manipulated['header_php'],
+            'sidebar_php' => $manipulated['sidebar_php'],
+            'footer_php' => $manipulated['footer_php'],
+            'evidence_dispatch_php' => $manipulated['evidence_dispatch_php'],
+            'generate_client_key_csr_cpp' => $manipulated['generate_client_key_csr_cpp'],
+        ],
         'audio_video_engine_cpp' => $manipulated['audio_video_engine_cpp'],
         'all_targets' => $manipulated,
     ];
@@ -286,6 +304,16 @@ function compute_summary(array $spec, float $tripKm, float $headingDeltaDeg, flo
             'note' => 'Direct unmasked handling and URL bindings from VIN/make/model specs; no hidden offset or clamp applied.',
         ],
     ];
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && (($_GET['action'] ?? '') === 'status')) {
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode([
+        'status' => 'live',
+        'repository_urls' => $repositoryUrls,
+        'domains' => ['car', 'boat', 'plane', 'sub'],
+    ], JSON_PRETTY_PRINT);
+    exit;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && (($_GET['action'] ?? '') === 'lookup')) {
@@ -346,32 +374,76 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (($_GET['action'] ?? '') === 'looku
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Live VIN & Vehicle Handling PHP Console</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Trust-Main / Navigator — Live VIN & Vehicle Handling Console</title>
+  <!-- Trust-Main stylesheet & module references -->
+  <link rel="stylesheet" href="<?php echo htmlspecialchars($trustMainUrls['style_css'], ENT_QUOTES, 'UTF-8'); ?>" />
   <style>
+    :root {
+      --tm-bg: #090d0a;
+      --tm-panel: #0f1611;
+      --tm-input-bg: #070b08;
+      --tm-fg: #39ff14;
+      --tm-border: #39ff14;
+      --tm-divider: #1e4d16;
+    }
     * { box-sizing: border-box; }
-    body {
+    body.trust-main-theme {
       margin: 0;
       padding: 24px;
-      background: #090d0a;
-      color: #39ff14;
+      background: var(--tm-bg);
+      color: var(--tm-fg);
       font-family: "Courier New", Courier, monospace;
+      line-height: 1.45;
     }
-    h1 { margin-top: 0; font-size: 20px; letter-spacing: 1px; }
-    .layout {
+    .tm-header, .tm-footer {
+      border: 1px solid var(--tm-border);
+      background: var(--tm-panel);
+      padding: 12px 16px;
+      margin-bottom: 18px;
+    }
+    .tm-footer {
+      margin-top: 18px;
+      margin-bottom: 0;
+      font-size: 12px;
+    }
+    .tm-shell {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      grid-template-columns: 260px 1fr;
       gap: 18px;
+      align-items: start;
     }
-    .card {
-      background: #0f1611;
-      border: 1px solid #39ff14;
+    @media (max-width: 820px) {
+      .tm-shell { grid-template-columns: 1fr; }
+    }
+    .tm-sidebar, .card {
+      background: var(--tm-panel);
+      border: 1px solid var(--tm-border);
       padding: 16px;
     }
-    .card h2 {
+    .tm-sidebar h2, .card h2 {
       margin-top: 0;
       font-size: 15px;
-      border-bottom: 1px solid #1e4d16;
+      border-bottom: 1px solid var(--tm-divider);
       padding-bottom: 8px;
+    }
+    .tm-nav-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .tm-nav-list li {
+      margin-bottom: 8px;
+      font-size: 12px;
+      word-break: break-all;
+    }
+    .tm-nav-list a {
+      color: var(--tm-fg);
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 18px;
     }
     label {
       display: block;
@@ -382,9 +454,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (($_GET['action'] ?? '') === 'looku
       width: 100%;
       margin-top: 4px;
       padding: 8px;
-      background: #070b08;
-      color: #39ff14;
-      border: 1px solid #39ff14;
+      background: var(--tm-input-bg);
+      color: var(--tm-fg);
+      border: 1px solid var(--tm-border);
       font-family: inherit;
       font-size: 13px;
     }
@@ -396,8 +468,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (($_GET['action'] ?? '') === 'looku
     }
     button:hover { background: #1c381f; }
     pre {
-      background: #070b08;
-      border: 1px dashed #39ff14;
+      background: var(--tm-input-bg);
+      border: 1px dashed var(--tm-border);
       padding: 12px;
       overflow-x: auto;
       font-size: 12px;
@@ -406,62 +478,84 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (($_GET['action'] ?? '') === 'looku
     }
   </style>
 </head>
-<body>
-  <h1>LIVE VIN / MAKE / MODEL & VEHICLE HANDLING INTERFACE</h1>
+<body class="trust-main-theme">
+  <header class="tm-header" aria-label="Trust-Main Header">
+    <h1>TRUST-MAIN // NAVIGATOR LIVE VIN &amp; VEHICLE HANDLING INTERFACE</h1>
+  </header>
 
-  <div class="layout">
-    <div class="card">
-      <h2>1. VIN, Make, Model & Handling Input</h2>
-      <label>VIN Number
-        <input id="vin" type="text" placeholder="e.g. 1FTFW1E84RFA12345" />
-      </label>
-      <label>Make
-        <input id="make" type="text" value="Ford" />
-      </label>
-      <label>Model
-        <input id="model" type="text" value="F-150" />
-      </label>
-      <label>Domain
-        <select id="domain">
-          <option value="car">car</option>
-          <option value="boat">boat</option>
-          <option value="plane">plane</option>
-          <option value="sub">sub</option>
-        </select>
-      </label>
-      <label>Planned Trip Distance (km)
-        <input id="trip_km" type="number" step="0.1" value="150.0" />
-      </label>
-      <label>Target Heading Delta (deg)
-        <input id="heading_delta_deg" type="number" step="0.1" value="35.0" />
-      </label>
-      <label>Current Speed (m/s)
-        <input id="speed_mps" type="number" step="0.1" value="15.0" />
-      </label>
-      <button type="button" onclick="lookupVehicle()">PULL UP SPECS, HANDLING & URLS</button>
-    </div>
+  <div class="tm-shell">
+    <aside class="tm-sidebar" aria-label="Trust-Main Modules">
+      <h2>TRUST-MAIN &amp; SECURITY LINKS</h2>
+      <ul class="tm-nav-list">
+        <?php foreach ($trustMainUrls as $label => $url): ?>
+          <li>
+            <strong><?php echo htmlspecialchars($label, ENT_QUOTES, 'UTF-8'); ?>:</strong><br />
+            <a href="<?php echo htmlspecialchars($url, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($url, ENT_QUOTES, 'UTF-8'); ?></a>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    </aside>
 
-    <div class="card">
-      <h2>2. Vehicle Dimensions, Fuel & Turning Radius</h2>
-      <label>Year <input id="year" type="number" step="1" value="2025" /></label>
-      <label>Fuel Capacity (L) <input id="fuel_capacity_l" type="number" step="0.1" value="98.4" /></label>
-      <label>Current Fuel Load (L) <input id="fuel_load_l" type="number" step="0.1" value="80.0" /></label>
-      <label>Length (m) <input id="length_m" type="number" step="0.01" value="5.89" /></label>
-      <label>Width (m) <input id="width_m" type="number" step="0.01" value="2.03" /></label>
-      <label>Height (m) <input id="height_m" type="number" step="0.01" value="1.96" /></label>
-      <label>Turning Radius (m) <input id="turning_radius_m" type="number" step="0.01" value="6.85" /></label>
-      <label>Curb Weight (kg) <input id="curb_weight_kg" type="number" step="1" value="2180" /></label>
-      <label>Burn Rate (L / 100 km) <input id="burn_rate_l_per_100km" type="number" step="0.1" value="11.8" /></label>
-      <label>Mount Forward (m) <input id="cam_mount_fwd_m" type="number" step="0.01" value="1.45" /></label>
-      <label>Mount Lateral (m) <input id="cam_mount_lat_m" type="number" step="0.01" value="0.0" /></label>
-      <label>Mount Vertical (m) <input id="cam_mount_vert_m" type="number" step="0.01" value="1.82" /></label>
-    </div>
+    <main>
+      <div class="layout">
+        <div class="card">
+          <h2>1. VIN, Make, Model &amp; Handling Input</h2>
+          <label>VIN Number
+            <input id="vin" type="text" placeholder="e.g. 1FTFW1E84RFA12345" />
+          </label>
+          <label>Make
+            <input id="make" type="text" value="Ford" />
+          </label>
+          <label>Model
+            <input id="model" type="text" value="F-150" />
+          </label>
+          <label>Domain
+            <select id="domain">
+              <option value="car">car</option>
+              <option value="boat">boat</option>
+              <option value="plane">plane</option>
+              <option value="sub">sub</option>
+            </select>
+          </label>
+          <label>Planned Trip Distance (km)
+            <input id="trip_km" type="number" step="0.1" value="150.0" />
+          </label>
+          <label>Target Heading Delta (deg)
+            <input id="heading_delta_deg" type="number" step="0.1" value="35.0" />
+          </label>
+          <label>Current Speed (m/s)
+            <input id="speed_mps" type="number" step="0.1" value="15.0" />
+          </label>
+          <button type="button" onclick="lookupVehicle()">PULL UP SPECS, HANDLING &amp; URLS</button>
+        </div>
+
+        <div class="card">
+          <h2>2. Vehicle Dimensions, Fuel &amp; Turning Radius</h2>
+          <label>Year <input id="year" type="number" step="1" value="2025" /></label>
+          <label>Fuel Capacity (L) <input id="fuel_capacity_l" type="number" step="0.1" value="98.4" /></label>
+          <label>Current Fuel Load (L) <input id="fuel_load_l" type="number" step="0.1" value="80.0" /></label>
+          <label>Length (m) <input id="length_m" type="number" step="0.01" value="5.89" /></label>
+          <label>Width (m) <input id="width_m" type="number" step="0.01" value="2.03" /></label>
+          <label>Height (m) <input id="height_m" type="number" step="0.01" value="1.96" /></label>
+          <label>Turning Radius (m) <input id="turning_radius_m" type="number" step="0.01" value="6.85" /></label>
+          <label>Curb Weight (kg) <input id="curb_weight_kg" type="number" step="1" value="2180" /></label>
+          <label>Burn Rate (L / 100 km) <input id="burn_rate_l_per_100km" type="number" step="0.1" value="11.8" /></label>
+          <label>Mount Forward (m) <input id="cam_mount_fwd_m" type="number" step="0.01" value="1.45" /></label>
+          <label>Mount Lateral (m) <input id="cam_mount_lat_m" type="number" step="0.01" value="0.0" /></label>
+          <label>Mount Vertical (m) <input id="cam_mount_vert_m" type="number" step="0.01" value="1.82" /></label>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 18px;">
+        <h2>3. Live Specs, Handling &amp; URL Cascade Output</h2>
+        <pre id="output"></pre>
+      </div>
+    </main>
   </div>
 
-  <div class="card" style="margin-top: 18px;">
-    <h2>3. Live Specs, Handling & Controller URL Cascade Output</h2>
-    <pre id="output"></pre>
-  </div>
+  <footer class="tm-footer" aria-label="Trust-Main Footer">
+    Trust-Main CSS &amp; Module References Embedded | Direct Unmasked Calculations | Zero Hidden Offsets
+  </footer>
 
   <script>
     async function lookupVehicle() {
@@ -493,4 +587,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (($_GET['action'] ?? '') === 'looku
         document.getElementById("width_m").value = data.spec.width_m ?? 0;
         document.getElementById("height_m").value = data.spec.height_m ?? 0;
         document.getElementById("turning_radius_m").value = data.spec.turning_radius_m ?? 0;
-        document.getElementB
+        document.getElementById("curb_weight_kg").value = data.spec.curb_weight_kg ?? 0;
+        document.getElementById("burn_rate_l_per_100km").value = data.spec.burn_rate_l_per_100km ?? 0;
+        document.getElementById("cam_mount_fwd_m").value = data.spec.cam_mount_fwd_m ?? 0;
+        document.getElementById("cam_mount_lat_m").value = data.spec.cam_mount_lat_m ?? 0;
+        document.getElementById("cam_mount_vert_m").value = data.spec.cam_mount_vert_m ?? 0;
+      }
+
+      document.getElementById("output").textContent = JSON.stringify(data.summary, null, 2);
+    }
+
+    lookupVehicle();
+  </script>
+</body>
+</html>
