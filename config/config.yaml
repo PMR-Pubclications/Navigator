@@ -1,0 +1,32 @@
+t
+navigation:
+  crs: "WGS84"
+  poll_interval_sec: 15
+  polling_sources:
+    - "google_maps"
+    - "google_earth"
+    - "audio_video_engine_cpp"
+
+sensor_engines:
+  audio_video_engine_cpp:
+    enabled: true
+    repository_url: "https://github.com/PMR-Pubclications/AudioVideoEngine-CPP"
+    branch: "main"
+    subpath: "src"
+    tree_url: "https://github.com/PMR-Pubclications/AudioVideoEngine-CPP/tree/main/src"
+    # Update local_path to match where AudioVideoEngine-CPP/src sits on your target device
+    local_path: "../AudioVideoEngine-CPP/src"
+    consumed_by:
+      - "Boat/scripts/model"
+      - "Car/scripts/model"
+      - "Plane/scripts/model"
+      - "Sub/scripts/model"
+
+guardrail_disclosure:
+  bundled_filters_active: false
+  spatial_offset_applied: false
+  output_clamping_enabled: false
+  fallback_mode: "none"
+  disclosure_note: >
+    Raw sensor and spatial frames from AudioVideoEngine-CPP/src pass directly
+    to Navigator vehicle models with no hidden smoothing or distance offset.
